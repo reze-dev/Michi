@@ -29,13 +29,20 @@
 
       settings = {
         # ─── GPU wiring ──────────────────────────────────────────────────────
-        # The compositor must render on the iGPU: a mixed atomic commit across
-        # card0/card1 hard-freezes this machine. Hardware cursor planes are also
-        # unreliable across the mixed GPU pair.
+        # Render on the NVIDIA dGPU (card0), display through the AMD iGPU
+        # (card1). WLR_DRM_DEVICES is ordered: the FIRST device is wlroots'
+        # primary GPU and does all the rendering; the remaining devices are
+        # secondary output sinks. card1 has to stay in the list or the eDP-1
+        # panel (wired to the iGPU) disappears — the dGPU only has a DP port.
+        #
+        # Each GPU gets its own atomic commit, so this avoids the mixed
+        # card0/card1 commit that used to hard-freeze the machine; the frame
+        # handoff is a PRIME dma-buf import. Hardware cursor planes are still
+        # unreliable across the pair, so keep the cursor in the framebuffer.
         environment = {
-          WLR_DRM_DEVICES = "/dev/dri/card1";
-          __GLX_VENDOR_LIBRARY_NAME = "mesa";
-          LIBVA_DRIVER_NAME = "radeonsi";
+          WLR_DRM_DEVICES = "/dev/dri/card0:/dev/dri/card1";
+          __GLX_VENDOR_LIBRARY_NAME = "nvidia";
+          LIBVA_DRIVER_NAME = "nvidia";
         };
 
         debug.disable-cursor-plane = { };

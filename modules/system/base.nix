@@ -100,6 +100,8 @@
         powerOnBoot = true;
       };
 
+      virtualisation.vmware.host.enable = true;
+
       environment.systemPackages = with pkgs; [
         bluez
         btop

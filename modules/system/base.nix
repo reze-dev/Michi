@@ -29,11 +29,11 @@
             efiSupport = true;
             device = "nodev";
             extraEntries = ''
-              menuentry "Fedora Linux" {
+              menuentry "Chimera Linux" {
               insmod part_gpt
               insmod fat
               search --no-floppy --fs-uuid --set=root 10D1-536A
-              chainloader /EFI/fedora/shimx64.efi
+              chainloader /EFI/Chimera/grubx64.efi
               }
             '';
           };

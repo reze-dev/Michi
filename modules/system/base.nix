@@ -29,11 +29,14 @@
             efiSupport = true;
             device = "nodev";
             extraEntries = ''
-              menuentry "Chimera Linux" {
-              insmod part_gpt
-              insmod fat
-              search --no-floppy --fs-uuid --set=root 10D1-536A
-              chainloader /EFI/Chimera/grubx64.efi
+              # Installed RakuOS (nvme0n1p4 ESP). Chainload the signed Fedora
+              # shim so RakuOS's own GRUB config/BLS entries are used; search by
+              # the ESP label so a reformat doesn't break this entry.
+              menuentry "RakuOS COSMIC (Yuuki)" {
+                insmod part_gpt
+                insmod fat
+                search --no-floppy --label --set=root RAKUOS_ESP
+                chainloader /EFI/fedora/shimx64.efi
               }
             '';
           };
@@ -101,6 +104,22 @@
       };
 
       virtualisation.vmware.host.enable = true;
+      nixpkgs.overlays = [
+        (final: prev: {
+          linuxPackages_latest = prev.linuxPackages_latest.extend (
+            kfinal: kprev: {
+              vmware = kprev.vmware.overrideAttrs (old: {
+                nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ final.buildPackages.kmodigest ];
+
+                postFixup = (old.postFixup or "") + ''
+                  find "$out/lib/modules" -type f -name '*.ko' \
+                    -exec kmodigest {} \;
+                '';
+              });
+            }
+          );
+        })
+      ];
 
       environment.systemPackages = with pkgs; [
         bluez

@@ -35,7 +35,6 @@
         # Linters
         golangci-lint # golangci-lint
         yamllint # yamllint
-        hadolint # hadolint
         tflint # tflint
         terraform # terraform fmt
 

@@ -5,7 +5,6 @@
       diagnostics = {
         presets = {
           golangci-lint.enable = true;
-          hadolint.enable = true;
         };
         nvim-lint = {
           enable = true;
@@ -24,7 +23,6 @@
             python = [ "ruff" ];
             yaml = [ "yamllint" ];
             "yaml.docker-compose" = [ "yamllint" ];
-            dockerfile = [ "hadolint" ];
             terraform = [ "tflint" ];
             "terraform-vars" = [ "tflint" ];
             hcl = [ "tflint" ];

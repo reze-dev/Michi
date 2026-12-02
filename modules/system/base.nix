@@ -32,10 +32,10 @@
               # Installed RakuOS (nvme0n1p4 ESP). Chainload the signed Fedora
               # shim so RakuOS's own GRUB config/BLS entries are used; search by
               # the ESP label so a reformat doesn't break this entry.
-              menuentry "RakuOS COSMIC (Yuuki)" {
+              menuentry "Fedora Cosmic (Yuuki)" {
                 insmod part_gpt
                 insmod fat
-                search --no-floppy --label --set=root RAKUOS_ESP
+                search --no-floppy --label --set=root FEDORA_ESP
                 chainloader /EFI/fedora/shimx64.efi
               }
             '';

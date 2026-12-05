@@ -17,21 +17,6 @@ _: {
           before = ''
             pcall(require("lz.n").trigger_load, "nvim-dap")
           '';
-          keys = [
-            {
-              key = "<leader>du";
-              mode = "n";
-              action = "<cmd>DapViewToggle<cr>";
-              desc = "DAP: toggle UI";
-            }
-            {
-              key = "<leader>de";
-              mode = [ "n" "x" ];
-              lua = true;
-              action = "function() require('dap-view').add_expr() end";
-              desc = "DAP: eval/watch";
-            }
-          ];
           setupOpts = {
             winbar = {
               show = true;
@@ -145,42 +130,6 @@ _: {
         "nvim-dap" = {
           package = pkgs.vimPlugins.nvim-dap // { dependencies = [ ]; };
           cmd = [ "DapContinue" "DapToggleBreakpoint" "DapClearBreakpoints" "DapToggleRepl" "DapShowLog" "DapLogPoint" ];
-          keys = [
-            { key = "<F5>"; mode = "n"; lua = true; action = "function() require('dap').continue() end"; desc = "Debug: start or continue"; }
-            { key = "<F9>"; mode = "n"; lua = true; action = "function() require('dap').toggle_breakpoint() end"; desc = "Debug: toggle breakpoint"; }
-            { key = "<F10>"; mode = "n"; lua = true; action = "function() require('dap').step_over() end"; desc = "Debug: step over"; }
-            { key = "<F11>"; mode = "n"; lua = true; action = "function() require('dap').step_into() end"; desc = "Debug: step into"; }
-            { key = "<S-F11>"; mode = "n"; lua = true; action = "function() require('dap').step_out() end"; desc = "Debug: step out"; }
-            { key = "<leader>db"; mode = "n"; lua = true; action = "function() require('dap').toggle_breakpoint() end"; desc = "DAP: toggle breakpoint"; }
-            { key = "<leader>dx"; mode = "n"; lua = true; action = "function() require('dap').clear_breakpoints() end"; desc = "DAP: clear breakpoints"; }
-            { key = "<leader>dL"; mode = "n"; action = "<cmd>DapLogPoint<cr>"; desc = "DAP: logpoint"; }
-            {
-              key = "<leader>dB";
-              mode = "n";
-              lua = true;
-              action = ''
-                function()
-                  vim.ui.input({ prompt = "Breakpoint condition: " }, function(cond)
-                    if cond and cond ~= "" then
-                      require("dap").set_breakpoint(cond)
-                    end
-                  end)
-                end
-              '';
-              desc = "DAP: conditional breakpoint";
-            }
-            { key = "<leader>dc"; mode = "n"; lua = true; action = "function() require('dap').continue() end"; desc = "DAP: continue"; }
-            { key = "<leader>dC"; mode = "n"; lua = true; action = "function() require('dap').run_to_cursor() end"; desc = "DAP: run to cursor"; }
-            { key = "<leader>di"; mode = "n"; lua = true; action = "function() require('dap').step_into() end"; desc = "DAP: step into"; }
-            { key = "<leader>do"; mode = "n"; lua = true; action = "function() require('dap').step_over() end"; desc = "DAP: step over"; }
-            { key = "<leader>dO"; mode = "n"; lua = true; action = "function() require('dap').step_out() end"; desc = "DAP: step out"; }
-            { key = "<leader>dp"; mode = "n"; lua = true; action = "function() require('dap').pause() end"; desc = "DAP: pause"; }
-            { key = "<leader>dr"; mode = "n"; lua = true; action = "function() require('dap').restart() end"; desc = "DAP: restart"; }
-            { key = "<leader>dl"; mode = "n"; lua = true; action = "function() require('dap').run_last() end"; desc = "DAP: run last"; }
-            { key = "<leader>dt"; mode = "n"; lua = true; action = "function() require('dap').terminate() end"; desc = "DAP: terminate"; }
-            { key = "<leader>dR"; mode = "n"; action = "<cmd>DapToggleRepl<cr>"; desc = "DAP: toggle REPL"; }
-            { key = "<leader>dw"; mode = "n"; lua = true; action = "function() require('dap.ui.widgets').hover() end"; desc = "DAP: hover inspect"; }
-          ];
           after = ''
             local dap = require("dap")
             local lzn = require("lz.n")
@@ -484,6 +433,52 @@ _: {
           '';
         };
       };
+
+      # Registered as regular keymaps (lzn-auto-require / cmd handlers lazy-load nvim-dap & dap-view on demand).
+      keymaps = [
+        { key = "<leader>du"; mode = "n"; action = "<cmd>DapViewToggle<cr>"; desc = "DAP: toggle UI"; }
+        {
+          key = "<leader>de";
+          mode = [ "n" "x" ];
+          lua = true;
+          action = "function() require('lz.n').trigger_load('nvim-dap-view'); require('dap-view').add_expr() end";
+          desc = "DAP: eval/watch";
+        }
+        { key = "<F5>"; mode = "n"; lua = true; action = "function() require('dap').continue() end"; desc = "Debug: start or continue"; }
+        { key = "<F9>"; mode = "n"; lua = true; action = "function() require('dap').toggle_breakpoint() end"; desc = "Debug: toggle breakpoint"; }
+        { key = "<F10>"; mode = "n"; lua = true; action = "function() require('dap').step_over() end"; desc = "Debug: step over"; }
+        { key = "<F11>"; mode = "n"; lua = true; action = "function() require('dap').step_into() end"; desc = "Debug: step into"; }
+        { key = "<S-F11>"; mode = "n"; lua = true; action = "function() require('dap').step_out() end"; desc = "Debug: step out"; }
+        { key = "<leader>db"; mode = "n"; lua = true; action = "function() require('dap').toggle_breakpoint() end"; desc = "DAP: toggle breakpoint"; }
+        { key = "<leader>dx"; mode = "n"; lua = true; action = "function() require('dap').clear_breakpoints() end"; desc = "DAP: clear breakpoints"; }
+        { key = "<leader>dL"; mode = "n"; action = "<cmd>DapLogPoint<cr>"; desc = "DAP: logpoint"; }
+        {
+          key = "<leader>dB";
+          mode = "n";
+          lua = true;
+          action = ''
+            function()
+              vim.ui.input({ prompt = "Breakpoint condition: " }, function(cond)
+                if cond and cond ~= "" then
+                  require("dap").set_breakpoint(cond)
+                end
+              end)
+            end
+          '';
+          desc = "DAP: conditional breakpoint";
+        }
+        { key = "<leader>dc"; mode = "n"; lua = true; action = "function() require('dap').continue() end"; desc = "DAP: continue"; }
+        { key = "<leader>dC"; mode = "n"; lua = true; action = "function() require('dap').run_to_cursor() end"; desc = "DAP: run to cursor"; }
+        { key = "<leader>di"; mode = "n"; lua = true; action = "function() require('dap').step_into() end"; desc = "DAP: step into"; }
+        { key = "<leader>do"; mode = "n"; lua = true; action = "function() require('dap').step_over() end"; desc = "DAP: step over"; }
+        { key = "<leader>dO"; mode = "n"; lua = true; action = "function() require('dap').step_out() end"; desc = "DAP: step out"; }
+        { key = "<leader>dp"; mode = "n"; lua = true; action = "function() require('dap').pause() end"; desc = "DAP: pause"; }
+        { key = "<leader>dr"; mode = "n"; lua = true; action = "function() require('dap').restart() end"; desc = "DAP: restart"; }
+        { key = "<leader>dl"; mode = "n"; lua = true; action = "function() require('dap').run_last() end"; desc = "DAP: run last"; }
+        { key = "<leader>dt"; mode = "n"; lua = true; action = "function() require('dap').terminate() end"; desc = "DAP: terminate"; }
+        { key = "<leader>dR"; mode = "n"; action = "<cmd>DapToggleRepl<cr>"; desc = "DAP: toggle REPL"; }
+        { key = "<leader>dw"; mode = "n"; lua = true; action = "function() require('dap.ui.widgets').hover() end"; desc = "DAP: hover inspect"; }
+      ];
     };
   };
 }

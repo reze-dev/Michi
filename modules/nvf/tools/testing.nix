@@ -47,37 +47,6 @@ _: {
             pcall(lzn.trigger_load, dep)
           end
         '';
-        keys = [
-          { key = "<leader>tt"; mode = "n"; lua = true; action = "function() require('neotest').run.run() end"; desc = "Test: run nearest"; }
-          { key = "<leader>tf"; mode = "n"; lua = true; action = "function() require('neotest').run.run(vim.api.nvim_buf_get_name(0)) end"; desc = "Test: run current file"; }
-          {
-            key = "<leader>tp";
-            mode = "n";
-            lua = true;
-            action = ''
-              function()
-                local file = vim.api.nvim_buf_get_name(0)
-                if vim.bo.buftype ~= "" or file == "" then
-                  vim.notify("Open a source file to run its package tests", vim.log.levels.INFO)
-                  return
-                end
-                local directory = vim.bo.filetype == "rust" and vim.fs.root(file, "Cargo.toml") or vim.fs.dirname(file)
-                require("neotest").run.run(directory)
-              end
-            '';
-            desc = "Test: run package directory or crate";
-          }
-          { key = "<leader>ta"; mode = "n"; lua = true; action = "function() require('neotest').run.run(require('michi_ide.project').root()) end"; desc = "Test: run all (project)"; }
-          { key = "<leader>tw"; mode = "n"; lua = true; action = "function() require('neotest').watch.toggle() end"; desc = "Test: toggle watch mode"; }
-          { key = "<leader>td"; mode = "n"; lua = true; action = "function() require('neotest').run.run({ strategy = 'dap' }) end"; desc = "Test: debug nearest (DAP)"; }
-          { key = "<leader>ts"; mode = "n"; lua = true; action = "function() require('neotest').summary.toggle() end"; desc = "Test: toggle summary"; }
-          { key = "<leader>tl"; mode = "n"; lua = true; action = "function() require('neotest').run.run_last() end"; desc = "Test: rerun last"; }
-          { key = "<leader>to"; mode = "n"; lua = true; action = "function() require('neotest').output.open({ enter = true }) end"; desc = "Test: open output window"; }
-          { key = "<leader>tO"; mode = "n"; lua = true; action = "function() require('neotest').output_panel.toggle() end"; desc = "Test: toggle output panel"; }
-          { key = "<leader>tS"; mode = "n"; lua = true; action = "function() require('neotest').run.stop() end"; desc = "Test: stop running test"; }
-          { key = "]T"; mode = "n"; lua = true; action = "function() require('neotest').jump.next({ status = 'failed' }) end"; desc = "Test: jump next failed"; }
-          { key = "[T"; mode = "n"; lua = true; action = "function() require('neotest').jump.prev({ status = 'failed' }) end"; desc = "Test: jump previous failed"; }
-        ];
         after = ''
           local function preserve_test_output_order()
             local nio = require("nio")
@@ -250,5 +219,37 @@ _: {
         '';
       };
     };
+
+    vim.keymaps = [
+      { key = "<leader>tt"; mode = "n"; lua = true; action = "function() require('neotest').run.run() end"; desc = "Test: run nearest"; }
+      { key = "<leader>tf"; mode = "n"; lua = true; action = "function() require('neotest').run.run(vim.api.nvim_buf_get_name(0)) end"; desc = "Test: run current file"; }
+      {
+        key = "<leader>tp";
+        mode = "n";
+        lua = true;
+        action = ''
+          function()
+            local file = vim.api.nvim_buf_get_name(0)
+            if vim.bo.buftype ~= "" or file == "" then
+              vim.notify("Open a source file to run its package tests", vim.log.levels.INFO)
+              return
+            end
+            local directory = vim.bo.filetype == "rust" and vim.fs.root(file, "Cargo.toml") or vim.fs.dirname(file)
+            require("neotest").run.run(directory)
+          end
+        '';
+        desc = "Test: run package directory or crate";
+      }
+      { key = "<leader>ta"; mode = "n"; lua = true; action = "function() require('neotest').run.run(require('michi_ide.project').root()) end"; desc = "Test: run all (project)"; }
+      { key = "<leader>tw"; mode = "n"; lua = true; action = "function() require('neotest').watch.toggle() end"; desc = "Test: toggle watch mode"; }
+      { key = "<leader>td"; mode = "n"; lua = true; action = "function() require('neotest').run.run({ strategy = 'dap' }) end"; desc = "Test: debug nearest (DAP)"; }
+      { key = "<leader>ts"; mode = "n"; lua = true; action = "function() require('neotest').summary.toggle() end"; desc = "Test: toggle summary"; }
+      { key = "<leader>tl"; mode = "n"; lua = true; action = "function() require('neotest').run.run_last() end"; desc = "Test: rerun last"; }
+      { key = "<leader>to"; mode = "n"; lua = true; action = "function() require('neotest').output.open({ enter = true }) end"; desc = "Test: open output window"; }
+      { key = "<leader>tO"; mode = "n"; lua = true; action = "function() require('neotest').output_panel.toggle() end"; desc = "Test: toggle output panel"; }
+      { key = "<leader>tS"; mode = "n"; lua = true; action = "function() require('neotest').run.stop() end"; desc = "Test: stop running test"; }
+      { key = "]T"; mode = "n"; lua = true; action = "function() require('neotest').jump.next({ status = 'failed' }) end"; desc = "Test: jump next failed"; }
+      { key = "[T"; mode = "n"; lua = true; action = "function() require('neotest').jump.prev({ status = 'failed' }) end"; desc = "Test: jump previous failed"; }
+    ];
   };
 }

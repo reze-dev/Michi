@@ -36,9 +36,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Pixie SDDM theme, using its upstream flake package.
-    pixie-sddm = {
-      url = "github:xCaptaiN09/pixie-sddm";
+    # qylock SDDM and Quickshell lockscreen themes.
+    qylock = {
+      url = "github:Darkkal44/qylock";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

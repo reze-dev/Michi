@@ -1,24 +1,70 @@
 { inputs, ... }:
 {
   flake.nixosModules.desktop =
-    { pkgs, ... }:
     {
-      # ─── Display manager ─────────────────────────────────────────────────────
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      qylockLock =
+        (inputs.qylock.legacyPackages.${pkgs.stdenv.hostPlatform.system}.mkQuickshell {
+          defaultTheme = config.programs.qylock.theme;
+          inherit (config.programs.qylock) themeOptions;
+        }).overrideAttrs
+          (old: {
+            postInstall = (old.postInstall or "") + ''
+              # Upstream ships broken Arch /usr/lib/qt6/qml symlinks under
+              # imports/QtGraphicalEffects; all qylock themes import
+              # Qt5Compat.GraphicalEffects directly.
+              rm -rf "$out/share/qylock/imports/QtGraphicalEffects"
+
+              # Expose QtMultimedia FFmpeg/GStreamer plugins to Quickshell so
+              # video wallpapers render instead of showing a black background.
+              wrapProgram "$out/bin/qylock-lock" \
+                --prefix QT_PLUGIN_PATH : "${pkgs.qt6.qtmultimedia}/lib/qt-6/plugins" \
+                --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : "${
+                  lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" (
+                    with pkgs.gst_all_1;
+                    [
+                      gstreamer
+                      gst-plugins-base
+                      gst-plugins-good
+                      gst-plugins-bad
+                      gst-plugins-ugly
+                      gst-libav
+                    ]
+                  )
+                }"
+            '';
+          });
+    in
+    {
+      imports = [
+        inputs.qylock.nixosModules.default
+      ];
+
+      # ─── Display manager & Lockscreen (qylock) ───────────────────────────────
       # Niri is the only session, so the greeter has nothing to choose between.
       services.displayManager.sddm = {
         enable = true;
         wayland.enable = true;
-        package = pkgs.kdePackages.sddm;
-        theme = "pixie";
-        extraPackages = [
-          pkgs.kdePackages.qtsvg
-          pkgs.kdePackages.qtdeclarative
-          pkgs.kdePackages.qt5compat
-        ];
+      };
+
+      # Installs all 44 qylock SDDM themes (`qylock-sddm-themes`) and activates
+      # `theme` for both SDDM and `qylock-lock` (switch anytime to e.g. "enfield",
+      # or test ad-hoc with `qylock-lock enfield`). Upstream's quickshell wrapper
+      # is replaced by `qylockLock` above to drop broken symlinks and wire media plugins.
+      programs.qylock = {
+        enable = true;
+        theme = "winter";
+        sddm.enable = true;
+        quickshell.enable = false;
       };
 
       environment.systemPackages = with pkgs; [
-        inputs.pixie-sddm.packages.${pkgs.stdenv.hostPlatform.system}.default
+        qylockLock
         # kitty and tmux are intentionally absent: kitty is owned by
         # programs.kitty in kitty.nix, and tmux by home.packages in base.nix.
         fuzzel

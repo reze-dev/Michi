@@ -1,31 +1,27 @@
-{ ... }:
-{
-  michi.nvfModules.treesitter = { pkgs, ... }: {
-    config.vim = {
+_: {
+  michi.nvfModules.treesitter = { pkgs, lib, ... }: let
+    inherit (lib.generators) mkLuaInline;
+    gp = pkgs.vimPlugins.nvim-treesitter.grammarPlugins;
+  in {
+    vim = {
+      syntaxHighlighting = false;
+
       treesitter = {
         enable = true;
-        # Bundles the tree-sitter CLI (wrapped with gcc on PATH) so
-        # TSUpdateSync and custom parser compilation work.
-        vendorCLI = true;
-        autotagHtml = true;
-        context.enable = false;
-
-        # The source config never enables treesitter indentation; nvf would
-        # turn it on for every filetype by default.
-        indent.enable = false;
-
-        # nvf's own highlighting autocmd has no big-file guard; the source
-        # skips treesitter on buffers marked by the BigFile autocmd. That
-        # autocmd is recreated below, so nvf's unguarded one stays off.
-        highlight.enable = false;
-
-        # Same parser set as `ensure_installed` in the source config. The
-        # defaults (c/lua/vim/vimdoc/query) are all part of this list, so
-        # there is no need to add them again.
         addDefaultGrammars = false;
-        # NOTE: `jsonc` from the source list is not a parser of its own;
-        # nvim-treesitter maps the jsonc filetype to the json parser.
-        grammars = with pkgs.vimPlugins.nvim-treesitter.grammarPlugins; [
+        highlight.enable = false;
+        indent.enable = false;
+        fold = false;
+        textobjects.enable = false;
+
+        filetypeMappings = {
+          json5 = [ "jsonc" ];
+          yaml = [ "yaml.ansible" "yaml.helm-values" "yaml.docker-compose" ];
+          bash = [ "sh" ];
+        };
+
+        grammars = with gp; [
+          # Systems
           c
           cpp
           rust
@@ -42,28 +38,36 @@
           lua
           luadoc
           luap
+          # Web
           javascript
           typescript
           tsx
           html
           css
           scss
+          # Data
           json
           json5
           yaml
           toml
           xml
+          # Config & Infrastructure
           nix
           fish
           bash
           dockerfile
           hcl
           terraform
+          groovy
+          helm
+          typst
+          # Docs
           markdown
           markdown_inline
           vimdoc
           vim
           regex
+          # Other
           query
           diff
           gitcommit
@@ -72,182 +76,103 @@
           sql
           printf
         ];
-
-        # Loads nvim-treesitter-textobjects. `select` stays off — mini.ai
-        # provides the same queries with better coverage.
-        textobjects.enable = true;
       };
 
-      luaConfigRC.treesitter_start = ''
-        vim.api.nvim_create_augroup("TreesitterStart", { clear = true })
-        vim.api.nvim_create_autocmd("FileType", {
-          group = "TreesitterStart",
-          callback = function(args)
-            if vim.b[args.buf].bigfile then
-              return
-            end
-            pcall(vim.treesitter.start, args.buf)
-          end,
-        })
-      '';
-
-      keymaps = [
-        # ─── Textobjects: move ─────────────────────────────────────────────
-        # nvim-treesitter's main branch does not generate keymaps from setup
-        # options anymore; the same bindings are wired explicitly here.
+      augroups = [
+        { name = "TreesitterStart"; }
+      ];
+      autocmds = [
         {
-          key = "]f";
-          mode = [
-            "n"
-            "x"
-            "o"
-          ];
-          action = "function() require('nvim-treesitter-textobjects.move').goto_next_start('@function.outer') end";
-          lua = true;
-          desc = "Next function start";
-        }
-        {
-          key = "]F";
-          mode = [
-            "n"
-            "x"
-            "o"
-          ];
-          action = "function() require('nvim-treesitter-textobjects.move').goto_next_end('@function.outer') end";
-          lua = true;
-          desc = "Next function end";
-        }
-        {
-          key = "]c";
-          mode = [
-            "n"
-            "x"
-            "o"
-          ];
-          action = "function() if vim.wo.diff then vim.cmd('normal! ]c') return end require('nvim-treesitter-textobjects.move').goto_next_start('@class.outer') end";
-          lua = true;
-          desc = "Next class start";
-        }
-        {
-          key = "]C";
-          mode = [
-            "n"
-            "x"
-            "o"
-          ];
-          action = "function() require('nvim-treesitter-textobjects.move').goto_next_end('@class.outer') end";
-          lua = true;
-          desc = "Next class end";
-        }
-        {
-          key = "]a";
-          mode = [
-            "n"
-            "x"
-            "o"
-          ];
-          action = "function() require('nvim-treesitter-textobjects.move').goto_next_start('@parameter.inner') end";
-          lua = true;
-          desc = "Next argument";
-        }
-        {
-          key = "[f";
-          mode = [
-            "n"
-            "x"
-            "o"
-          ];
-          action = "function() require('nvim-treesitter-textobjects.move').goto_previous_start('@function.outer') end";
-          lua = true;
-          desc = "Previous function start";
-        }
-        {
-          key = "[F";
-          mode = [
-            "n"
-            "x"
-            "o"
-          ];
-          action = "function() require('nvim-treesitter-textobjects.move').goto_previous_end('@function.outer') end";
-          lua = true;
-          desc = "Previous function end";
-        }
-        {
-          key = "[c";
-          mode = [
-            "n"
-            "x"
-            "o"
-          ];
-          action = "function() if vim.wo.diff then vim.cmd('normal! [c') return end require('nvim-treesitter-textobjects.move').goto_previous_start('@class.outer') end";
-          lua = true;
-          desc = "Previous class start";
-        }
-        {
-          key = "[C";
-          mode = [
-            "n"
-            "x"
-            "o"
-          ];
-          action = "function() require('nvim-treesitter-textobjects.move').goto_previous_end('@class.outer') end";
-          lua = true;
-          desc = "Previous class end";
-        }
-        {
-          key = "[a";
-          mode = [
-            "n"
-            "x"
-            "o"
-          ];
-          action = "function() require('nvim-treesitter-textobjects.move').goto_previous_start('@parameter.inner') end";
-          lua = true;
-          desc = "Previous argument";
-        }
-
-        # ─── Textobjects: swap ─────────────────────────────────────────────
-        {
-          key = "<leader>cx";
-          mode = "n";
-          action = "function() require('nvim-treesitter-textobjects.swap').swap_next('@parameter.inner') end";
-          lua = true;
-          desc = "Swap with next parameter";
-        }
-        {
-          key = "<leader>cX";
-          mode = "n";
-          action = "function() require('nvim-treesitter-textobjects.swap').swap_previous('@parameter.inner') end";
-          lua = true;
-          desc = "Swap with previous parameter";
-        }
-
-        # ─── Incremental selection ─────────────────────────────────────────
-        # <C-space> expands the visual selection to the next treesitter node.
-        {
-          key = "<C-space>";
-          mode = [
-            "n"
-            "x"
-          ];
-          action = ''
-            function()
-              local ok_ts, ts_utils = pcall(require, "nvim-treesitter.ts_utils")
-              if ok_ts and ts_utils and ts_utils.update_selection then
-                ts_utils.update_selection(1)
+          event = [ "FileType" ];
+          group = "TreesitterStart";
+          desc = "Start Tree-sitter highlighting and expression folding per buffer";
+          callback = mkLuaInline ''
+            function(args)
+              local buf = args.buf
+              if vim.b[buf].bigfile then
                 return
               end
-              local node = vim.treesitter.get_node()
-              if node then
-                local srow, scol, erow, ecol = node:range()
-                vim.api.nvim_win_set_cursor(0, { srow + 1, scol })
-                vim.cmd("normal! v")
-                vim.api.nvim_win_set_cursor(0, { erow + 1, ecol - 1 })
+              if vim.bo[buf].buftype == "" and pcall(vim.treesitter.start, buf) and vim.treesitter.highlighter.active[buf] then
+                for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+                  vim.wo[win][0].foldmethod = "expr"
+                  vim.wo[win][0].foldexpr = "v:lua.vim.treesitter.foldexpr()"
+                end
+                return
+              end
+              local ft = vim.bo[buf].filetype
+              if ft ~= "" and not ft:match("^snacks_") then
+                if vim.g.syntax_on == nil then
+                  vim.cmd("syntax manual")
+                end
+                if vim.bo[buf].syntax == "" then
+                  vim.bo[buf].syntax = ft
+                end
               end
             end
           '';
+        }
+      ];
+
+      lazy.plugins.nvim-treesitter-textobjects = {
+        package = "nvim-treesitter-textobjects";
+        event = [ "BufReadPre" "BufNewFile" ];
+        after = ''
+          local move = require("nvim-treesitter-textobjects.move")
+          local function motion(key, jump, query, desc)
+            vim.keymap.set({ "n", "x", "o" }, key, function()
+              if vim.wo.diff and (key == "]c" or key == "[c") then
+                vim.cmd.normal({ args = { vim.v.count1 .. key }, bang = true })
+                return
+              end
+              jump(query, "textobjects")
+            end, { desc = desc })
+          end
+
+          for key, object in pairs({ f = "function", c = "class", a = "parameter" }) do
+            local query = "@" .. object .. ".outer"
+            motion("]" .. key, move.goto_next_start, query, "Next " .. object)
+            motion("[" .. key, move.goto_previous_start, query, "Previous " .. object)
+          end
+          for key, object in pairs({ F = "function", C = "class" }) do
+            local query = "@" .. object .. ".outer"
+            motion("]" .. key, move.goto_next_end, query, "End of next " .. object)
+            motion("[" .. key, move.goto_previous_end, query, "End of previous " .. object)
+          end
+
+          local swap = require("nvim-treesitter-textobjects.swap")
+          vim.keymap.set("n", "<leader>cx", function()
+            swap.swap_next("@parameter.inner")
+          end, { desc = "Swap with next parameter" })
+          vim.keymap.set("n", "<leader>cX", function()
+            swap.swap_previous("@parameter.inner")
+          end, { desc = "Swap with previous parameter" })
+        '';
+      };
+
+      keymaps = [
+        {
+          key = "<C-space>";
+          mode = [ "n" "x" ];
           lua = true;
-          desc = "Treesitter: incremental selection";
+          silent = true;
+          desc = "Expand syntax selection";
+          action = ''
+            function()
+              vim.treesitter.select("parent", vim.v.count1)
+            end
+          '';
+        }
+        {
+          key = "<BS>";
+          mode = [ "x" ];
+          lua = true;
+          silent = true;
+          desc = "Shrink syntax selection";
+          action = ''
+            function()
+              vim.treesitter.select("child", vim.v.count1)
+            end
+          '';
         }
       ];
     };

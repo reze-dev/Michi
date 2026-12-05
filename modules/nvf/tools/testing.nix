@@ -1,80 +1,254 @@
-{ ... }:
-{
+_: {
   michi.nvfModules.testing = { pkgs, ... }: {
-    config.vim = {
-      extraPlugins = with pkgs.vimPlugins; {
-        neotest = {
-          package = neotest;
-        };
-        neotest-golang = {
-          package = neotest-golang;
-        };
-        neotest-gtest = {
-          package = neotest-gtest;
-        };
-        nvim-nio = {
-          package = nvim-nio;
-        };
-        plenary-nvim = {
-          package = plenary-nvim;
-        };
+    vim.lazy.plugins = {
+      "plenary.nvim" = {
+        package = pkgs.vimPlugins.plenary-nvim // { dependencies = [ ]; };
+        lazy = true;
       };
-
-      luaConfigRC.neotest_setup = ''
-        local ok_neotest, neotest = pcall(require, "neotest")
-        if ok_neotest then
-          -- Adapters: rustaceanvim (Rust), neotest-golang (Go), neotest-gtest (C++)
-          local adapters = {}
-
-          local ok_rust, rustacean_neotest = pcall(require, "rustaceanvim.neotest")
-          if ok_rust then
-            table.insert(adapters, rustacean_neotest)
+      "nvim-dap-go" = {
+        package = pkgs.vimPlugins.nvim-dap-go // { dependencies = [ ]; };
+        lazy = true;
+      };
+      "nvim-nio" = {
+        package = pkgs.vimPlugins.nvim-nio // { dependencies = [ ]; };
+        lazy = true;
+      };
+      "FixCursorHold.nvim" = {
+        package = pkgs.vimPlugins.FixCursorHold-nvim // { dependencies = [ ]; };
+        lazy = true;
+      };
+      "neotest-golang" = {
+        package = pkgs.vimPlugins.neotest-golang // { dependencies = [ ]; };
+        lazy = true;
+      };
+      "neotest-gtest" = {
+        package = pkgs.vimPlugins.neotest-gtest // { dependencies = [ ]; };
+        lazy = true;
+      };
+      "neotest-python" = {
+        package = pkgs.vimPlugins.neotest-python // { dependencies = [ ]; };
+        lazy = true;
+      };
+      "neotest" = {
+        package = pkgs.vimPlugins.neotest // { dependencies = [ ]; };
+        cmd = [ "Neotest" ];
+        before = ''
+          local lzn = require("lz.n")
+          for _, dep in ipairs({
+            "plenary.nvim",
+            "nvim-nio",
+            "FixCursorHold.nvim",
+            "nvim-treesitter-textobjects",
+            "rustaceanvim",
+            "neotest-golang",
+            "neotest-gtest",
+            "neotest-python",
+          }) do
+            pcall(lzn.trigger_load, dep)
           end
-
-          local ok_golang, neotest_golang = pcall(require, "neotest-golang")
-          if ok_golang then
-            table.insert(
-              adapters,
-              neotest_golang({
-                runner = "go",
-                go_test_args = { "-v", "-race", "-count=1" },
-              })
-            )
-          end
-
-          local ok_gtest, neotest_gtest = pcall(require, "neotest-gtest")
-          if ok_gtest then
-            if type(neotest_gtest) == "function" then
-              table.insert(adapters, neotest_gtest({}))
-            elseif type(neotest_gtest.setup) == "function" then
-              table.insert(adapters, neotest_gtest.setup({}))
-            else
-              table.insert(adapters, neotest_gtest)
+        '';
+        keys = [
+          { key = "<leader>tt"; mode = "n"; lua = true; action = "function() require('neotest').run.run() end"; desc = "Test: run nearest"; }
+          { key = "<leader>tf"; mode = "n"; lua = true; action = "function() require('neotest').run.run(vim.api.nvim_buf_get_name(0)) end"; desc = "Test: run current file"; }
+          {
+            key = "<leader>tp";
+            mode = "n";
+            lua = true;
+            action = ''
+              function()
+                local file = vim.api.nvim_buf_get_name(0)
+                if vim.bo.buftype ~= "" or file == "" then
+                  vim.notify("Open a source file to run its package tests", vim.log.levels.INFO)
+                  return
+                end
+                local directory = vim.bo.filetype == "rust" and vim.fs.root(file, "Cargo.toml") or vim.fs.dirname(file)
+                require("neotest").run.run(directory)
+              end
+            '';
+            desc = "Test: run package directory or crate";
+          }
+          { key = "<leader>ta"; mode = "n"; lua = true; action = "function() require('neotest').run.run(require('michi_ide.project').root()) end"; desc = "Test: run all (project)"; }
+          { key = "<leader>tw"; mode = "n"; lua = true; action = "function() require('neotest').watch.toggle() end"; desc = "Test: toggle watch mode"; }
+          { key = "<leader>td"; mode = "n"; lua = true; action = "function() require('neotest').run.run({ strategy = 'dap' }) end"; desc = "Test: debug nearest (DAP)"; }
+          { key = "<leader>ts"; mode = "n"; lua = true; action = "function() require('neotest').summary.toggle() end"; desc = "Test: toggle summary"; }
+          { key = "<leader>tl"; mode = "n"; lua = true; action = "function() require('neotest').run.run_last() end"; desc = "Test: rerun last"; }
+          { key = "<leader>to"; mode = "n"; lua = true; action = "function() require('neotest').output.open({ enter = true }) end"; desc = "Test: open output window"; }
+          { key = "<leader>tO"; mode = "n"; lua = true; action = "function() require('neotest').output_panel.toggle() end"; desc = "Test: toggle output panel"; }
+          { key = "<leader>tS"; mode = "n"; lua = true; action = "function() require('neotest').run.stop() end"; desc = "Test: stop running test"; }
+          { key = "]T"; mode = "n"; lua = true; action = "function() require('neotest').jump.next({ status = 'failed' }) end"; desc = "Test: jump next failed"; }
+          { key = "[T"; mode = "n"; lua = true; action = "function() require('neotest').jump.prev({ status = 'failed' }) end"; desc = "Test: jump previous failed"; }
+        ];
+        after = ''
+          local function preserve_test_output_order()
+            local nio = require("nio")
+            local types = require("neotest.types")
+            local new_stream = types.FanoutAccum
+            types.FanoutAccum = function(...)
+              local stream = new_stream(...)
+              local tail
+              stream.semaphore = {
+                with = function(consume)
+                  local previous = tail
+                  local drained = nio.control.event()
+                  tail = drained
+                  if previous then previous.wait() end
+                  local ok, err = pcall(consume)
+                  if tail == drained then tail = nil end
+                  drained.set()
+                  if not ok then error(err, 0) end
+                end,
+              }
+              return stream
             end
           end
 
-          neotest.setup({
+          local function rust_analyzer_state(file_path)
+            local ok_nio, nio = pcall(require, "nio")
+            if ok_nio and nio.scheduler then
+              nio.scheduler()
+            end
+            local buf = vim.fn.bufnr(file_path)
+            local client = vim.lsp.get_clients({
+              bufnr = buf > 0 and buf or nil,
+              name = "rust-analyzer",
+            })[1]
+            if not client then
+              return false, false
+            end
+            local pending = client.progress and client.progress.pending or {}
+            for token in pairs(pending) do
+              if type(token) ~= "string" or not vim.startswith(token, "rust-analyzer/flycheck") then
+                return true, true
+              end
+            end
+            return true, false
+          end
+
+          local function wrap_rustaceanvim_adapter(adapter)
+            local orig_discover = adapter.discover_positions
+            if type(orig_discover) ~= "function" then
+              return adapter
+            end
+            local mt = getmetatable(adapter)
+            local wrapped = setmetatable(vim.tbl_extend("force", {}, adapter), {
+              __index = adapter,
+              __call = mt and mt.__call or nil,
+            })
+            wrapped.discover_positions = function(file_path)
+              local ok_nio, nio = pcall(require, "nio")
+              local idle_misses = 0
+              local last_tree
+              for attempt = 1, 40 do
+                local ok, tree = pcall(orig_discover, file_path)
+                if ok and tree then
+                  last_tree = tree
+                  if #tree:children() > 0 then
+                    return tree
+                  end
+                end
+                if not ok_nio or not nio.sleep or attempt == 40 then
+                  break
+                end
+                local attached, indexing = rust_analyzer_state(file_path)
+                if not attached then
+                  break
+                end
+                if not indexing then
+                  idle_misses = idle_misses + 1
+                  if (ok and idle_misses >= 2) or (not ok and idle_misses >= 6) then
+                    break
+                  end
+                else
+                  idle_misses = 0
+                end
+                nio.sleep(150)
+              end
+              return last_tree
+            end
+            return wrapped
+          end
+
+          preserve_test_output_order()
+          local go_flags = setmetatable({}, { __mode = "k" })
+          local main_thread = {}
+          local go_adapter = require("neotest-golang")({
+            runner = "go",
+            go_test_args = { "-v" },
+            go_list_args = function()
+              local flag = go_flags[coroutine.running() or main_thread]
+              return flag and { flag } or {}
+            end,
+            dap_mode = "manual",
+            dap_manual_config = function()
+              return {
+                type = "delve",
+                name = "Debug Go test",
+                request = "launch",
+                mode = "test",
+                cwd = "''${fileDirname}",
+                outputMode = "remote",
+              }
+            end,
+          })
+          local go_build_spec = go_adapter.build_spec
+          go_adapter.build_spec = function(args)
+            local flag = args.tree and require("michi_ide.go").build_flag(args.tree:data().path)
+            if not flag then
+              return go_build_spec(args)
+            end
+            if not (args.extra_args and args.extra_args.go_test_args) then
+              args = vim.tbl_extend("force", args, {
+                extra_args = vim.tbl_extend("force", args.extra_args or {}, { go_test_args = { "-v", flag } }),
+              })
+            end
+            local thread = coroutine.running() or main_thread
+            local previous = go_flags[thread]
+            go_flags[thread] = flag
+            local ok, spec = pcall(go_build_spec, args)
+            go_flags[thread] = previous
+            if not ok then error(spec, 0) end
+            return spec
+          end
+          require("michi_ide.go_test")(go_adapter)
+
+          local adapters = {
+            go_adapter,
+            require("neotest-gtest").setup({}),
+            require("neotest-python")({
+              runner = "pytest",
+              python = function(root)
+                return require("michi_ide.python").command(root, {})
+              end,
+            }),
+          }
+          local ok_rust, rust_adapter = pcall(require, "rustaceanvim.neotest")
+          if ok_rust then
+            table.insert(adapters, 1, wrap_rustaceanvim_adapter(rust_adapter))
+          end
+
+          require("neotest").setup({
+            consumers = { ide_status = require("michi_ide.test_status") },
             adapters = adapters,
+            icons = vim.env.NVIM_PLAIN_ICONS == "1" and {
+              passed = "+",
+              failed = "x",
+              running = ">",
+              skipped = "-",
+              unknown = "?",
+              watching = "w",
+              test = "t",
+              notify = "t",
+              dir = "/",
+              file = "f",
+              namespace = "#",
+            } or nil,
             status = { virtual_text = true, signs = true },
             output = { open_on_run = true },
             output_panel = { open_on_run = false },
             quickfix = { open = false },
           })
-
-          local map = vim.keymap.set
-          map("n", "<leader>tt", function() neotest.run.run() end, { desc = "Test: run nearest" })
-          map("n", "<leader>tf", function() neotest.run.run(vim.fn.expand("%")) end, { desc = "Test: run current file" })
-          map("n", "<leader>ta", function() neotest.run.run(vim.fn.getcwd()) end, { desc = "Test: run all (project)" })
-          map("n", "<leader>tw", function() neotest.watch.toggle() end, { desc = "Test: toggle watch mode" })
-          map("n", "<leader>td", function() neotest.run.run({ strategy = "dap" }) end, { desc = "Test: debug nearest (DAP)" })
-          map("n", "<leader>ts", function() neotest.summary.toggle() end, { desc = "Test: toggle summary" })
-          map("n", "<leader>to", function() neotest.output.open({ enter = true }) end, { desc = "Test: open output window" })
-          map("n", "<leader>tO", function() neotest.output_panel.toggle() end, { desc = "Test: toggle output panel" })
-          map("n", "<leader>tS", function() neotest.run.stop() end, { desc = "Test: stop running test" })
-          map("n", "]T", function() neotest.jump.next({ status = "failed" }) end, { desc = "Test: jump next failed" })
-          map("n", "[T", function() neotest.jump.prev({ status = "failed" }) end, { desc = "Test: jump previous failed" })
-        end
-      '';
+        '';
+      };
     };
   };
 }

@@ -352,7 +352,7 @@ _: {
           lua = true;
           silent = true;
           desc = "Line diagnostics";
-          action = "vim.diagnostic.open_float";
+          action = "function() vim.diagnostic.open_float() end";
         }
         {
           key = "<leader>cd";
@@ -360,7 +360,7 @@ _: {
           lua = true;
           silent = true;
           desc = "Line diagnostics";
-          action = "vim.diagnostic.open_float";
+          action = "function() vim.diagnostic.open_float() end";
         }
         {
           key = "[d";

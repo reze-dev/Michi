@@ -127,80 +127,88 @@ _: {
         do
           local home = vim.env.HOME or vim.fn.expand("~")
           local raw_path = vim.env.PATH or ""
-          local path = vim.split(raw_path, ":", { plain = true, trimempty = true })
-          local seen = {}
-          for i = 1, #path do
-            seen[path[i]] = true
-          end
+          local bounded = ":" .. raw_path .. ":"
+          local extra_dirs = {}
           for _, dir in ipairs({
             home .. "/go/bin",
             home .. "/.cargo/bin",
             home .. "/.local/bin",
           }) do
-            if not seen[dir] and vim.uv.fs_stat(dir) then
-              seen[dir] = true
-              path[#path + 1] = dir
+            if not bounded:find(":" .. dir .. ":", 1, true) and vim.uv.fs_stat(dir) then
+              extra_dirs[#extra_dirs + 1] = dir
             end
           end
 
-          -- If a host rustup shim (for example /run/current-system/sw/bin) has no active toolchain,
-          -- promote NVF's bundled Nix Rust toolchain ahead of that shim while preserving user/devShell
-          -- overrides that appear earlier in PATH.
           local rustup_home = vim.env.RUSTUP_HOME or (home .. "/.rustup")
-          if not vim.env.RUSTUP_TOOLCHAIN
+          local need_rust_promote = not vim.env.RUSTUP_TOOLCHAIN
             and not vim.uv.fs_stat(rustup_home .. "/settings.toml")
             and not vim.uv.fs_stat(rustup_home .. "/toolchains")
-          then
-            local shim_idx
-            for i = 1, #path do
-              if not path[i]:match("^/nix/store/") then
-                local resolved = vim.uv.fs_realpath(path[i] .. "/rust-analyzer")
-                  or vim.uv.fs_realpath(path[i] .. "/cargo")
-                if resolved and resolved:match("%-rustup%-[^/]+/bin/") then
-                  shim_idx = i
-                  break
-                end
-              end
+
+          if #extra_dirs > 0 or need_rust_promote then
+            local path = vim.split(raw_path, ":", { plain = true, trimempty = true })
+            local changed = #extra_dirs > 0
+            for i = 1, #extra_dirs do
+              path[#path + 1] = extra_dirs[i]
             end
-            if shim_idx then
-              local function is_bundled_rust_dir(dir)
-                if not dir:match("^/nix/store/[^/]+/bin/?$") then
-                  return false
-                end
-                for _, prefix in ipairs({
-                  "rust%-analyzer%-",
-                  "rustc%-wrapper%-",
-                  "rustc%-",
-                  "cargo%-",
-                  "rustfmt%-",
-                  "clippy%-",
-                }) do
-                  if dir:match("^/nix/store/[^-]+%-" .. prefix) then
-                    return true
+
+            -- If a host rustup shim (for example /run/current-system/sw/bin) has no active toolchain,
+            -- promote NVF's bundled Nix Rust toolchain ahead of that shim while preserving user/devShell
+            -- overrides that appear earlier in PATH.
+            if need_rust_promote then
+              local shim_idx
+              for i = 1, #path do
+                if not path[i]:match("^/nix/store/") then
+                  local resolved = vim.uv.fs_realpath(path[i] .. "/rust-analyzer")
+                    or vim.uv.fs_realpath(path[i] .. "/cargo")
+                  if resolved and resolved:match("%-rustup%-[^/]+/bin/") then
+                    shim_idx = i
+                    break
                   end
                 end
-                return false
               end
+              if shim_idx then
+                local function is_bundled_rust_dir(dir)
+                  if not dir:match("^/nix/store/[^/]+/bin/?$") then
+                    return false
+                  end
+                  for _, prefix in ipairs({
+                    "rust%-analyzer%-",
+                    "rustc%-wrapper%-",
+                    "rustc%-",
+                    "cargo%-",
+                    "rustfmt%-",
+                    "clippy%-",
+                  }) do
+                    if dir:match("^/nix/store/[^-]+%-" .. prefix) then
+                      return true
+                    end
+                  end
+                  return false
+                end
 
-              local promoted, rest = {}, {}
-              for i = 1, #path do
-                local dir = path[i]
-                if i > shim_idx and is_bundled_rust_dir(dir) then
-                  promoted[#promoted + 1] = dir
-                else
-                  rest[#rest + 1] = dir
+                local promoted, rest = {}, {}
+                for i = 1, #path do
+                  local dir = path[i]
+                  if i > shim_idx and is_bundled_rust_dir(dir) then
+                    promoted[#promoted + 1] = dir
+                  else
+                    rest[#rest + 1] = dir
+                  end
                 end
-              end
-              if #promoted > 0 then
-                for i = #promoted, 1, -1 do
-                  table.insert(rest, shim_idx, promoted[i])
+                if #promoted > 0 then
+                  for i = #promoted, 1, -1 do
+                    table.insert(rest, shim_idx, promoted[i])
+                  end
+                  path = rest
+                  changed = true
                 end
-                path = rest
               end
             end
-          end
 
-          vim.env.PATH = table.concat(path, ":")
+            if changed then
+              vim.env.PATH = table.concat(path, ":")
+            end
+          end
         end
       '';
     };

@@ -4,3 +4,6 @@ result-*
 # Never commit decrypted sops output
 secrets/*.dec.yaml
 secrets/*.plain.yaml
+
+# Local Fedora Neovim config (separate repo), never commit
+modules/nvf/nvim/

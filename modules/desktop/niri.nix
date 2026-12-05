@@ -152,6 +152,12 @@
               "Mod+E" = {
                 spawn = [ (lib.getExe pkgs.nautilus) ];
               };
+
+              # Lockscreen (replaces default-config.kdl's swaylock on Super+Alt+L).
+              "Super+Alt+L" = {
+                _props.hotkey-overlay-title = "Lock the Screen: qylock";
+                spawn = [ "qylock-lock" ];
+              };
             };
           }
         ];
